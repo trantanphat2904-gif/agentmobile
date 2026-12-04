@@ -39,7 +39,6 @@ const MAX_AGENT_TURNS: usize = 12;
 #[derive(Clone)]
 struct Config {
     workspace: PathBuf,
-    home: PathBuf,
     base_url: String,
     model: String,
     api_key: String,
@@ -175,16 +174,10 @@ fn load_config() -> Result<Config, String> {
     let workspace = workspace
         .canonicalize()
         .map_err(|error| format!("cannot resolve workspace: {error}"))?;
-    let home = env::var_os("HOME")
-        .map(PathBuf::from)
-        .ok_or_else(|| "HOME is not set".to_owned())?
-        .canonicalize()
-        .map_err(|error| format!("cannot resolve Termux HOME: {error}"))?;
     let api_key = env::var("OPENAI_API_KEY").unwrap_or_default();
 
     Ok(Config {
         workspace,
-        home,
         base_url: env::var("OPENAI_BASE_URL")
             .unwrap_or_else(|_| "https://api.openai.com/v1".to_owned())
             .trim_end_matches('/')
@@ -348,11 +341,10 @@ fn system_prompt(config: &Config) -> String {
         "You are AgentMobile, an assistant operating on the user's Termux device. \
          The workspace is {} and is mounted as /workspace inside the configured proot rootfs. \
          Commands run via proot but proot is not a strong security boundary. \
-         Every tool call requires user approval. The write_file tool is restricted to the workspace. \
-         The read_file tool may read outside the workspace only under the Termux home directory \
-         and is still shown for explicit user approval. Shell commands are not restricted to the \
-         workspace by a strong security boundary. Explain risky actions and never claim a tool \
-         succeeded unless its output confirms success.",
+         Every tool call requires user approval. The read_file and write_file tools are restricted \
+         to the workspace. Shell commands are not restricted to the workspace by a strong security \
+         boundary. Explain risky actions and never claim a tool succeeded unless its output \
+         confirms success.",
         config.workspace.display()
     )
 }
@@ -520,7 +512,7 @@ fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "read_file",
-                "description": "Read a UTF-8 file in the workspace or Termux HOME. HOME reads require explicit user approval.",
+                "description": "Read a UTF-8 file in the workspace only. Files outside it, including Termux HOME, are denied.",
                 "parameters": {
                     "type": "object",
                     "properties": {"path": {"type": "string"}},
@@ -709,8 +701,8 @@ async fn read_file(config: &Config, requested: &str) -> Result<String, String> {
     let canonical = path
         .canonicalize()
         .map_err(|error| format!("cannot resolve file {}: {error}", path.display()))?;
-    if !canonical.starts_with(&config.workspace) && !canonical.starts_with(&config.home) {
-        return Err("Read denied: path is outside workspace and Termux HOME.".to_owned());
+    if !canonical.starts_with(&config.workspace) {
+        return Err("Read denied: path is outside the configured workspace.".to_owned());
     }
     let file = fs::File::open(&canonical)
         .await
@@ -918,7 +910,6 @@ mod tests {
         symlink(&outside, workspace.join("escape")).unwrap();
         let config = Config {
             workspace: workspace.canonicalize().unwrap(),
-            home: base.canonicalize().unwrap(),
             base_url: String::new(),
             model: String::new(),
             api_key: String::new(),
@@ -929,6 +920,38 @@ mod tests {
         let result = write_file(&config, "escape", "must not be written").await;
         assert!(result.is_err());
         assert!(!outside.exists());
+        std_fs::remove_dir_all(base).unwrap();
+    }
+
+    #[tokio::test]
+    async fn read_file_only_allows_workspace_files() {
+        let base = env::temp_dir().join(format!("agentmobile-read-test-{}", Uuid::new_v4()));
+        let workspace = base.join("workspace");
+        let home = base.join("home");
+        std_fs::create_dir_all(&workspace).unwrap();
+        std_fs::create_dir_all(&home).unwrap();
+        fs::write(workspace.join("note.txt"), "workspace content")
+            .await
+            .unwrap();
+        fs::write(home.join("credentials.txt"), "private content")
+            .await
+            .unwrap();
+        let config = Config {
+            workspace: workspace.canonicalize().unwrap(),
+            base_url: String::new(),
+            model: String::new(),
+            api_key: String::new(),
+            proot_bin: String::new(),
+            proot_rootfs: None,
+        };
+
+        assert_eq!(
+            read_file(&config, "note.txt").await.unwrap(),
+            "workspace content"
+        );
+        assert!(read_file(&config, home.join("credentials.txt").to_str().unwrap())
+            .await
+            .is_err());
         std_fs::remove_dir_all(base).unwrap();
     }
 
@@ -959,7 +982,6 @@ mod tests {
         let state = AppState {
             config: Config {
                 workspace: PathBuf::from("/tmp/workspace"),
-                home: PathBuf::from("/tmp"),
                 base_url: String::new(),
                 model: String::new(),
                 api_key: String::new(),

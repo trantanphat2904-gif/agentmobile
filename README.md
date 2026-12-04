@@ -10,8 +10,8 @@ mỗi lần gọi công cụ.
 - Cấu hình API model bằng biến môi trường.
 - Công cụ cần duyệt: chạy lệnh trong proot rootfs đã cấu hình, đọc/ghi file,
   xem Git status/diff và tải trang web công khai.
-- Công cụ `write_file` chỉ ghi trong workspace. Công cụ `read_file` có thể đọc
-  trong workspace hoặc HOME của Termux, nhưng mỗi lần đọc đều phải được duyệt.
+- Công cụ `read_file` và `write_file` chỉ truy cập file trong workspace; file
+  bên ngoài workspace, bao gồm HOME của Termux, bị từ chối.
 - Các lượt chạy chỉ lưu trong bộ nhớ và mất khi tắt server.
 
 ## Cài đặt trong Termux
