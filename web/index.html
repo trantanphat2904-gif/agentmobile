@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <title>AgentMobile - Android</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #10151d; color: #e7edf5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; justify-content: center; }
+    main { width: min(900px, 100%); padding: 20px 16px 32px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    h1 { font-size: 1.35rem; margin: 0; }
+    #health { color: #a9b8cb; font-size: .85rem; }
+    .notice { margin: 16px 0; padding: 12px; border: 1px solid #6b5425; border-radius: 10px; background: #282318; color: #f2d89e; font-size: .88rem; }
+    #events { display: flex; flex-direction: column; gap: 12px; margin: 18px 0; }
+    .event { border: 1px solid #303b4b; border-radius: 12px; padding: 12px; background: #18212c; overflow-wrap: anywhere; }
+    .event h2 { font-size: .78rem; color: #93b7e5; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: .9rem ui-monospace, monospace; }
+    .pending { border-color: #bd8c35; background: #282318; }
+    .actions { display: flex; gap: 8px; margin-top: 12px; }
+    button { border: 0; border-radius: 8px; padding: 10px 14px; color: #fff; background: #2874c7; font-weight: 650; cursor: pointer; }
+    button.deny { background: #525d6b; }
+    button:disabled { opacity: .55; cursor: wait; }
+    form { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #10151d; }
+    textarea { flex: 1; min-height: 48px; max-height: 180px; resize: vertical; border: 1px solid #3a4657; border-radius: 10px; padding: 12px; background: #18212c; color: inherit; font: inherit; }
+    #send { min-width: 76px; }
+    @media (max-width: 520px) { main { padding: 16px 12px 24px; } header { align-items: flex-start; flex-direction: column; gap: 4px; } form { gap: 6px; } #send { min-width: 62px; padding-inline: 10px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>AgentMobile</h1>
+      <div id="health">Đang kết nối…</div>
+    </header>
+    <aside class="notice">Mọi thao tác của agent đều cần bạn duyệt. proot không phải ranh giới bảo mật mạnh. Hãy xem kỹ lệnh và quyền truy cập file trước khi chấp thuận.</aside>
+    <section id="events" aria-live="polite"></section>
+    <form id="prompt-form">
+      <textarea id="prompt" placeholder="Bạn muốn agent làm gì?" aria-label="Tin nhắn" required></textarea>
+      <button id="send" type="submit">Gửi</button>
+    </form>
+  </main>
+  <script>
+    const eventsNode = document.querySelector("#events");
+    const healthNode = document.querySelector("#health");
+    const form = document.querySelector("#prompt-form");
+    const promptNode = document.querySelector("#prompt");
+    const sendButton = document.querySelector("#send");
+    let activeRun = null;
+    let pollTimer = null;
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        headers: { "content-type": "application/json", ...(options.headers || {}) }
+      });
+      const raw = await response.text();
+      let data;
+      try { data = JSON.parse(raw); } catch { data = raw; }
+      if (!response.ok) {
+        const message = typeof data === "string" ? data : data.error;
+        throw new Error(message || `Yêu cầu thất bại (${response.status})`);
+      }
+      return data;
+    }
+
+    function appendText(parent, text) {
+      const pre = document.createElement("pre");
+      pre.textContent = text;
+      parent.append(pre);
+    }
+
+    function render(run) {
+      eventsNode.replaceChildren();
+      for (const event of run.events) {
+        const card = document.createElement("article");
+        card.className = "event";
+        const title = document.createElement("h2");
+        const labels = {
+          user: "Bạn",
+          assistant: "Agent",
+          tool_pending: `Chờ duyệt: ${event.name}`,
+          tool_decided: event.approved ? "Đã chấp thuận" : "Đã từ chối",
+          tool_result: `Kết quả công cụ${event.approved ? "" : " (đã từ chối)"}`,
+          error: "Lỗi"
+        };
+        title.textContent = labels[event.type] || event.type;
+        card.append(title);
+        if (event.type === "tool_pending" || event.type === "tool_decided") {
+          if (event.type === "tool_pending") card.classList.add("pending");
+          appendText(card, JSON.stringify(event.arguments, null, 2));
+        }
+        if (event.type === "tool_pending") {
+          const actions = document.createElement("div");
+          actions.className = "actions";
+          for (const [label, approved, className] of [
+            ["Chấp thuận", true, ""],
+            ["Từ chối", false, "deny"]
+          ]) {
+            const button = document.createElement("button");
+            button.textContent = label;
+            button.className = className;
+            button.onclick = () => decide(run.id, event.action_id, approved, button);
+            actions.append(button);
+          }
+          card.append(actions);
+        } else {
+          appendText(card, event.content || "");
+        }
+        eventsNode.append(card);
+      }
+      const statuses = {
+        running: "Đang chạy",
+        awaiting_approval: "Chờ bạn duyệt",
+        completed: "Hoàn tất",
+        failed: "Thất bại"
+      };
+      healthNode.textContent = `Trạng thái: ${statuses[run.status] || run.status}`;
+      if (run.error) healthNode.textContent += ` — ${run.error}`;
+      if (run.status === "completed" || run.status === "failed") {
+        activeRun = null;
+        sendButton.disabled = false;
+        clearInterval(pollTimer);
+      }
+    }
+
+    async function poll() {
+      if (!activeRun) return;
+      try {
+        render(await api(`/api/runs/${activeRun}`));
+      } catch (error) {
+        healthNode.textContent = error.message;
+      }
+    }
+
+    async function decide(runId, actionId, approved, button) {
+      button.disabled = true;
+      try {
+        await api(`/api/runs/${runId}/approval`, {
+          method: "POST",
+          body: JSON.stringify({ action_id: actionId, approved })
+        });
+        await poll();
+      } catch (error) {
+        healthNode.textContent = error.message;
+        button.disabled = false;
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (activeRun) return;
+      const prompt = promptNode.value.trim();
+      if (!prompt) return;
+      sendButton.disabled = true;
+      healthNode.textContent = "Đang khởi chạy…";
+      try {
+        const run = await api("/api/runs", {
+          method: "POST",
+          body: JSON.stringify({ prompt })
+        });
+        promptNode.value = "";
+        activeRun = run.id;
+        render(run);
+        pollTimer = setInterval(poll, 800);
+      } catch (error) {
+        healthNode.textContent = error.message;
+        sendButton.disabled = false;
+      }
+    });
+
+    api("/api/health").then((health) => {
+      const missing = [];
+      if (!health.model_configured) missing.push("Cần cấu hình OPENAI_API_KEY và OPENAI_MODEL");
+      if (!health.proot_configured) missing.push("Cần cấu hình AGENTMOBILE_PROOT_ROOTFS để chạy lệnh");
+      healthNode.textContent = missing.length ? missing.join(" · ") : `Sẵn sàng · workspace ${health.workspace}`;
+    }).catch((error) => { healthNode.textContent = error.message; });
+  </script>
+</body>
+</html>
