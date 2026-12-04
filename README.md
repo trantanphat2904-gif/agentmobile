@@ -21,8 +21,8 @@ và kết nối API chat-completions tương thích OpenAI.
   quyền này mặc định tắt và từng thao tác vẫn cần duyệt.
 - Công cụ gồm: chạy lệnh trong proot rootfs đã cấu hình, đọc/ghi file, xem Git,
   tải trang web công khai và đọc GitHub.
-- Công cụ `write_file` chỉ ghi trong workspace. Công cụ `read_file` có thể đọc
-  trong workspace hoặc HOME của Termux.
+- Công cụ `read_file` và `write_file` chỉ truy cập file trong workspace; file
+  bên ngoài workspace, bao gồm HOME của Termux, bị từ chối.
 
 ## Cài đặt trong Termux
 
