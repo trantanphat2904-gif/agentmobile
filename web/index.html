@@ -4,52 +4,311 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10151d">
-  <title>AgentMobile - Android</title>
+  <title>AgentMobile</title>
   <style>
-    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #10151d; color: #e7edf5; }
+    :root {
+      color-scheme: dark;
+      font: 15px/1.5 system-ui, sans-serif;
+      background: #10151d;
+      color: #e7edf5;
+      --panel: #171e28;
+      --panel-raised: #1d2733;
+      --border: #2b3746;
+      --muted: #9aa9bb;
+      --accent: #6ea8fe;
+      --green: #64d99b;
+      --amber: #f0bf62;
+      --red: #ff8585;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: flex; justify-content: center; }
-    main { width: min(900px, 100%); padding: 20px 16px 32px; }
-    header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-    h1 { font-size: 1.35rem; margin: 0; }
-    #health { color: #a9b8cb; font-size: .85rem; }
-    .notice { margin: 16px 0; padding: 12px; border: 1px solid #6b5425; border-radius: 10px; background: #282318; color: #f2d89e; font-size: .88rem; }
-    #events { display: flex; flex-direction: column; gap: 12px; margin: 18px 0; }
-    .event { border: 1px solid #303b4b; border-radius: 12px; padding: 12px; background: #18212c; overflow-wrap: anywhere; }
-    .event h2 { font-size: .78rem; color: #93b7e5; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 8px; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: .9rem ui-monospace, monospace; }
-    .pending { border-color: #bd8c35; background: #282318; }
-    .actions { display: flex; gap: 8px; margin-top: 12px; }
-    button { border: 0; border-radius: 8px; padding: 10px 14px; color: #fff; background: #2874c7; font-weight: 650; cursor: pointer; }
-    button.deny { background: #525d6b; }
-    button:disabled { opacity: .55; cursor: wait; }
-    form { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #10151d; }
-    textarea { flex: 1; min-height: 48px; max-height: 180px; resize: vertical; border: 1px solid #3a4657; border-radius: 10px; padding: 12px; background: #18212c; color: inherit; font: inherit; }
-    #send { min-width: 76px; }
-    @media (max-width: 520px) { main { padding: 16px 12px 24px; } header { align-items: flex-start; flex-direction: column; gap: 4px; } form { gap: 6px; } #send { min-width: 62px; padding-inline: 10px; } }
+    body { margin: 0; min-height: 100vh; }
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    #app-shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+    #sidebar { display: flex; flex-direction: column; min-height: 100vh; padding: 18px 12px 12px; background: #0c1118; border-right: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 2px 8px 18px; }
+    .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(145deg, #5195f6, #7958cf); font-weight: 800; letter-spacing: -.05em; }
+    .brand-name { font-weight: 750; letter-spacing: -.02em; }
+    .brand-subtitle { display: block; color: var(--muted); font-size: .75rem; }
+    .primary, .secondary, .icon-button, .history-item, .suggestion { border: 1px solid var(--border); border-radius: 9px; background: transparent; cursor: pointer; }
+    .primary { width: 100%; padding: 10px 12px; border-color: #3a78cd; background: #2868b8; font-weight: 650; text-align: left; }
+    .primary:hover { background: #3277cc; }
+    .section-label { padding: 22px 9px 8px; color: #7f8ea1; font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    #run-list { display: flex; flex: 1; flex-direction: column; gap: 4px; overflow-y: auto; }
+    .history-item { width: 100%; padding: 9px 10px; border-color: transparent; text-align: left; }
+    .history-item:hover, .history-item.selected { background: var(--panel-raised); border-color: var(--border); }
+    .history-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+    .history-status { display: block; margin-top: 2px; color: var(--muted); font-size: .74rem; }
+    .history-empty { padding: 8px 10px; color: var(--muted); font-size: .85rem; }
+    .sidebar-bottom { display: grid; gap: 9px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .workspace-label { overflow: hidden; padding: 5px 8px; color: var(--muted); font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
+    .secondary { padding: 9px 10px; text-align: left; }
+    .secondary:hover, .icon-button:hover, .suggestion:hover { background: var(--panel-raised); }
+    #workspace { display: flex; min-width: 0; height: 100vh; height: 100dvh; flex-direction: column; }
+    #topbar { display: flex; min-height: 64px; align-items: center; gap: 12px; padding: 10px 22px; border-bottom: 1px solid var(--border); background: rgba(16, 21, 29, .96); }
+    #menu-button { display: none; }
+    .icon-button { display: grid; min-width: 38px; min-height: 38px; place-items: center; padding: 6px 10px; }
+    .top-title { min-width: 0; flex: 1; }
+    #conversation-title { overflow: hidden; margin: 0; font-size: 1rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    #model-summary { color: var(--muted); font-size: .78rem; }
+    #health { max-width: 38vw; overflow: hidden; padding: 5px 9px; border: 1px solid var(--border); border-radius: 99px; color: var(--muted); font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
+    #health.ready { border-color: #24543c; color: var(--green); }
+    #health.warning { border-color: #665027; color: var(--amber); }
+    #transcript { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; overflow-y: auto; scroll-behavior: smooth; }
+    #security-note { max-width: 900px; margin: 16px auto 0; padding: 9px 12px; border: 1px solid #5b4928; border-radius: 9px; background: #211d16; color: #e8c981; font-size: .78rem; }
+    #events { width: min(900px, 100%); margin: 0 auto; padding: 20px 24px 24px; }
+    .event { margin: 0 0 18px; overflow-wrap: anywhere; }
+    .event-header { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; color: var(--muted); font-size: .78rem; font-weight: 650; }
+    .event-badge { display: grid; width: 23px; height: 23px; place-items: center; border-radius: 7px; background: #263449; color: #a9c9fb; font-size: .7rem; }
+    .event.user .event-badge { background: #293742; color: #b6d6c6; }
+    .event-body { padding-left: 31px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .event.assistant .event-body { line-height: 1.65; }
+    .event.tool_pending, .event.tool_decided, .event.tool_result, .event.error, .event.cancelled { margin-left: 31px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+    .event.tool_pending { border-color: #8c6b31; background: #211d16; }
+    .event.error { border-color: #653a40; background: #24181b; }
+    .event pre { max-height: 320px; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: .83rem/1.5 ui-monospace, monospace; }
+    .event.tool_result .event-body, .event.error .event-body, .event.cancelled .event-body { padding: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .actions button { padding: 8px 12px; border: 0; border-radius: 7px; background: #2868b8; font-weight: 650; cursor: pointer; }
+    .actions button.deny { background: #424d5a; }
+    #empty-state { width: min(700px, 100%); margin: auto; padding: 24px; text-align: center; }
+    .empty-mark { display: grid; width: 54px; height: 54px; margin: 0 auto 15px; place-items: center; border: 1px solid #35445a; border-radius: 18px; background: #1a2636; color: var(--accent); font-size: 1.5rem; font-weight: 800; }
+    #empty-state h2 { margin: 0 0 6px; font-size: 1.3rem; }
+    #empty-state p { margin: 0; color: var(--muted); }
+    .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+    .suggestion { padding: 8px 11px; color: #c4d2e3; font-size: .82rem; }
+    #composer-area { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: #111720; }
+    #approval-banner { width: min(900px, 100%); margin: 0 auto 9px; color: var(--amber); font-size: .8rem; }
+    #prompt-form { display: flex; width: min(900px, 100%); align-items: flex-end; gap: 9px; margin: 0 auto; padding: 8px; border: 1px solid #3a485a; border-radius: 14px; background: var(--panel); box-shadow: 0 8px 28px rgba(0,0,0,.18); }
+    #prompt { min-height: 42px; max-height: 180px; flex: 1; resize: vertical; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+    #prompt::placeholder { color: #7f8ea1; }
+    #send, #cancel-run { min-height: 38px; padding: 8px 13px; border: 0; border-radius: 9px; font-weight: 650; cursor: pointer; }
+    #send { background: #3179d0; }
+    #cancel-run { background: #573238; color: #ffc2c2; }
+    #composer-hint { width: min(900px, 100%); margin: 6px auto 0; color: #7f8ea1; font-size: .72rem; text-align: center; }
+    #settings-dialog { width: min(560px, calc(100vw - 28px)); max-height: min(88vh, 820px); padding: 0; overflow: auto; border: 1px solid #39485a; border-radius: 16px; background: #151d27; color: inherit; box-shadow: 0 24px 90px rgba(0,0,0,.6); }
+    #settings-dialog::backdrop { background: rgba(4, 8, 13, .72); backdrop-filter: blur(3px); }
+    .dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 15px 18px; border-bottom: 1px solid var(--border); background: #151d27; }
+    .dialog-header h2 { margin: 0; font-size: 1rem; }
+    #harness-config-form { display: grid; gap: 10px; padding: 15px 18px; border-bottom: 1px solid var(--border); }
+    #harness-config-form h3 { margin: 0; font-size: .9rem; }
+    #harness-config-form label { display: grid; gap: 5px; color: #bdc9d8; font-size: .83rem; }
+    #harness-config-form input, #harness-config-form textarea { width: 100%; padding: 9px 10px; border: 1px solid #3a485a; border-radius: 8px; outline: none; background: #0e141b; color: inherit; font: inherit; }
+    #harness-config-form textarea { min-height: 84px; resize: vertical; }
+    #harness-config-form input:focus, #harness-config-form textarea:focus { border-color: #5793e3; }
+    #plugin-list { display: grid; gap: 7px; }
+    .plugin-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+    .plugin-item label { display: flex !important; grid-template-columns: auto 1fr; align-items: center; gap: 8px !important; }
+    .plugin-item input { width: auto !important; }
+    .plugin-item button, #add-plugin, #save-harness-config { padding: 7px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel-raised); cursor: pointer; }
+    #save-harness-config { justify-self: end; border: 0; background: #3179d0; font-weight: 650; }
+    #ai-config-form { display: grid; gap: 11px; padding: 16px 18px 20px; }
+    #ai-config-form label { display: flex; flex-direction: column; gap: 5px; color: #bdc9d8; font-size: .83rem; }
+    #ai-config-form input:not([type="checkbox"]) { width: 100%; padding: 10px 11px; border: 1px solid #3a485a; border-radius: 8px; outline: none; background: #0e141b; color: inherit; font: inherit; }
+    #ai-config-form input:focus, #prompt-form:focus-within { border-color: #5793e3; }
+    #ai-config-form .permissions { display: grid; gap: 7px; margin: 2px 0; padding: 10px 12px 12px; border: 1px solid var(--border); border-radius: 9px; }
+    #ai-config-form .permissions legend { padding: 0 5px; color: #bdc9d8; font-size: .8rem; }
+    #ai-config-form .checkbox { flex-direction: row; align-items: center; gap: 8px; }
+    .field-hint, #ai-config-status { color: var(--muted); font-size: .78rem; }
+    .security-note { color: var(--amber); font-size: .79rem; }
+    #save-ai-config { justify-self: end; padding: 9px 15px; border: 0; border-radius: 8px; background: #3179d0; font-weight: 650; cursor: pointer; }
+    #mobile-backdrop { display: none; }
+    @media (max-width: 720px) {
+      #app-shell { display: block; }
+      #sidebar { position: fixed; z-index: 5; top: 0; bottom: 0; left: 0; width: min(84vw, 300px); min-height: 0; transform: translateX(-105%); transition: transform .18s ease; box-shadow: 14px 0 40px rgba(0,0,0,.35); }
+      #app-shell.sidebar-open #sidebar { transform: translateX(0); }
+      #app-shell.sidebar-open #mobile-backdrop { position: fixed; z-index: 4; inset: 0; display: block; background: rgba(0,0,0,.45); }
+      #workspace { height: 100vh; height: 100dvh; }
+      #topbar { min-height: 57px; gap: 8px; padding: 8px 10px; }
+      #menu-button { display: grid; }
+      #header-settings { min-width: 36px; }
+      #health { max-width: 31vw; }
+      #security-note { margin: 10px 10px 0; }
+      #events { padding: 18px 13px; }
+      .event.tool_pending, .event.tool_decided, .event.tool_result, .event.error, .event.cancelled { margin-left: 0; }
+      #composer-area { padding: 9px 10px max(9px, env(safe-area-inset-bottom)); }
+      #empty-state { padding: 18px 14px; }
+    }
+    @media (max-width: 380px) {
+      #model-summary { display: none; }
+      #health { max-width: 38vw; }
+      #send, #cancel-run { padding-inline: 9px; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>AgentMobile</h1>
-      <div id="health">Đang kết nối…</div>
-    </header>
-    <aside class="notice">Mọi thao tác của agent đều cần bạn duyệt. proot không phải ranh giới bảo mật mạnh. Hãy xem kỹ lệnh và quyền truy cập file trước khi chấp thuận.</aside>
-    <section id="events" aria-live="polite"></section>
-    <form id="prompt-form">
-      <textarea id="prompt" placeholder="Bạn muốn agent làm gì?" aria-label="Tin nhắn" required></textarea>
-      <button id="send" type="submit">Gửi</button>
+  <div id="app-shell">
+    <aside id="sidebar" aria-label="Danh sách hội thoại">
+      <div class="brand">
+        <div class="brand-mark">A</div>
+        <div><span class="brand-name">AgentMobile</span><span class="brand-subtitle">Android agent harness</span></div>
+      </div>
+      <button id="new-chat" class="primary" type="button">＋ Cuộc trò chuyện mới</button>
+      <div class="section-label">Gần đây</div>
+      <nav id="run-list" aria-label="Lịch sử hội thoại"></nav>
+      <div class="sidebar-bottom">
+        <div id="workspace-label" class="workspace-label">Workspace chưa kết nối</div>
+        <button id="sidebar-settings" class="secondary" type="button">⚙ Cấu hình & quyền</button>
+      </div>
+    </aside>
+    <div id="mobile-backdrop"></div>
+    <main id="workspace">
+      <header id="topbar">
+        <button id="menu-button" class="icon-button" type="button" aria-label="Mở danh sách hội thoại">☰</button>
+        <div class="top-title">
+          <h1 id="conversation-title">AgentMobile</h1>
+          <div id="model-summary">Trợ lý Android • phê duyệt công cụ từng lần</div>
+        </div>
+        <div id="health" role="status">Đang kết nối…</div>
+        <button id="header-settings" class="icon-button" type="button" aria-label="Cấu hình AI">⚙</button>
+      </header>
+      <section id="transcript" aria-live="polite">
+        <aside id="security-note">Lệnh chạy trong PRoot, không phải sandbox bảo mật mạnh. Chỉ duyệt thao tác bạn tin tưởng.</aside>
+        <div id="empty-state">
+          <div class="empty-mark">A</div>
+          <h2>Bạn muốn làm gì trên thiết bị?</h2>
+          <p>Hỏi agent, xem thay đổi, hoặc yêu cầu thao tác có kiểm soát.</p>
+          <div class="suggestions">
+            <button class="suggestion" type="button" data-prompt="Tóm tắt trạng thái workspace hiện tại">Tóm tắt workspace</button>
+            <button class="suggestion" type="button" data-prompt="Đọc trạng thái pin của thiết bị">Kiểm tra pin</button>
+            <button class="suggestion" type="button" data-prompt="Giải thích những công cụ bạn có thể sử dụng">Xem khả năng agent</button>
+          </div>
+        </div>
+        <section id="events"></section>
+      </section>
+      <footer id="composer-area">
+        <div id="approval-banner" hidden>Agent đang chờ bạn duyệt thao tác. Kiểm tra kỹ tên công cụ và tham số trước khi tiếp tục.</div>
+        <form id="prompt-form">
+          <textarea id="prompt" placeholder="Nhắn tin cho AgentMobile…" aria-label="Tin nhắn" required></textarea>
+          <button id="cancel-run" type="button" hidden>Dừng</button>
+          <button id="send" type="submit">Gửi</button>
+        </form>
+        <div id="composer-hint">Enter để gửi · Shift+Enter xuống dòng · API key và lịch sử được lưu cục bộ</div>
+      </footer>
+    </main>
+  </div>
+  <dialog id="settings-dialog">
+    <div class="dialog-header">
+      <h2>Cấu hình Harness</h2>
+      <button id="close-settings" class="icon-button" type="button" aria-label="Đóng">×</button>
+    </div>
+    <form id="harness-config-form">
+      <h3>Project & plugins</h3>
+      <label for="project-path">Đường dẫn project/workspace</label>
+      <input id="project-path" type="text" placeholder="/data/data/com.termux/files/home/agent-work" required>
+      <div class="field-hint">Thư mục phải tồn tại và truy cập được bởi Termux. Hội thoại mới sẽ dùng đường dẫn này.</div>
+      <div class="field-hint">Thư mục riêng lưu file agent được yêu cầu: <code id="managed-files-path">đang tải…</code></div>
+      <label>Plugins dạng hướng dẫn (không chạy mã plugin)</label>
+      <div id="plugin-list"></div>
+      <label for="plugin-name">Tên plugin mới</label>
+      <input id="plugin-name" type="text" maxlength="80" placeholder="Ví dụ: Code reviewer">
+      <label for="plugin-instructions">Hướng dẫn plugin</label>
+      <textarea id="plugin-instructions" maxlength="4000" placeholder="Mô tả cách agent nên làm việc khi plugin được bật"></textarea>
+      <button id="add-plugin" type="button">＋ Thêm plugin</button>
+      <div class="field-hint">Plugin hiện tại chỉ bổ sung hướng dẫn cho agent; không cài hoặc thực thi JavaScript/binary.</div>
+      <button id="save-harness-config" type="submit">Lưu cấu hình Harness</button>
+      <div id="harness-config-status" role="status"></div>
     </form>
-  </main>
+    <form id="ai-config-form">
+      <label for="ai-base-url">API base URL</label>
+      <input id="ai-base-url" type="url" value="https://api.openai.com/v1" placeholder="https://api.openai.com/v1" required>
+      <label for="ai-model">Model</label>
+      <input id="ai-model" type="text" placeholder="Tên model" required>
+      <label for="ai-api-key">API key</label>
+      <input id="ai-api-key" type="password" autocomplete="new-password" placeholder="Nhập API key">
+      <label class="checkbox"><input id="ai-clear-key" type="checkbox"> Xóa API key đã lưu</label>
+      <fieldset class="permissions">
+        <legend>Kết nối GitHub</legend>
+        <div id="github-config-status" role="status">Chưa kết nối GitHub</div>
+        <label for="github-client-id">GitHub App Client ID</label>
+        <input id="github-client-id" type="text" autocomplete="off" placeholder="Client ID của GitHub App">
+        <button id="save-github-config" type="button">Lưu Client ID</button>
+        <button id="connect-github" type="button" disabled>Đăng nhập GitHub bằng trình duyệt</button>
+        <button id="disconnect-github" type="button" disabled>Ngắt kết nối GitHub</button>
+        <div id="github-device-flow" hidden>
+          <a id="github-device-link" href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">Mở trang xác thực GitHub</a>
+          <p>Mã xác thực: <strong id="github-device-code"></strong></p>
+          <div id="github-device-status" role="status"></div>
+          <button id="cancel-github-device-flow" type="button">Hủy đăng nhập</button>
+        </div>
+        <label class="checkbox"><input id="allow-github" type="checkbox"> Cho phép agent liệt kê repo và đọc file</label>
+        <label class="checkbox"><input id="allow-github-write" type="checkbox"> Cho phép agent tạo/sửa file và commit lên GitHub</label>
+        <div class="field-hint">Tạo <a href="https://github.com/settings/apps/new" target="_blank" rel="noopener noreferrer">GitHub App</a>, bật Device Flow, cấp Metadata: read-only và Contents: read/write, rồi cài app vào các repo cần dùng. Dán Client ID (không phải Client Secret) một lần; sau đó đăng nhập trên GitHub bằng trình duyệt và AgentMobile tự nhận/làm mới quyền truy cập. Token lưu riêng trong <code>$HOME/.config/agentmobile/github-config.json</code>, không gửi cho model. Tạo repo mới trên GitHub trước; AgentMobile hiện không xóa file/repo và chưa đăng bài mạng xã hội.</div>
+      </fieldset>
+      <fieldset class="permissions">
+        <legend>Quyền công cụ</legend>
+        <label class="checkbox"><input id="allow-commands" type="checkbox"> Chạy lệnh trong PRoot</label>
+        <label class="checkbox"><input id="allow-files" type="checkbox"> Đọc và ghi file</label>
+        <label class="checkbox"><input id="allow-git" type="checkbox"> Xem Git status/diff</label>
+        <label class="checkbox"><input id="allow-web" type="checkbox"> Tải trang web công khai</label>
+        <label class="checkbox"><input id="allow-device" type="checkbox"> Điều khiển Android cơ bản (Termux:API)</label>
+        <label class="checkbox"><input id="auto-approve-tools" type="checkbox"> Tự động thực thi công cụ đã bật, không hỏi từng lần</label>
+      </fieldset>
+      <div class="security-note">Chỉ tự động chạy các nhóm công cụ bạn đã bật ở trên. Lệnh shell vẫn chạy dưới quyền Termux; PRoot không phải sandbox bảo mật mạnh.</div>
+      <div class="security-note">PRoot không cô lập ở mức kernel. Quyền Android cơ bản cần package <code>termux-api</code> và ứng dụng Termux:API cùng nguồn ký với Termux.</div>
+      <button id="save-ai-config" type="submit">Lưu cấu hình</button>
+      <div id="ai-config-status" role="status">API key và hội thoại lưu tại <code>$HOME/.config/agentmobile/</code>; API key không gửi ngược lại trình duyệt.</div>
+    </form>
+  </dialog>
   <script>
+    const selectedRunStorageKey = "agentmobile.selectedRunId";
+    const newConversationStorageKey = "agentmobile.newConversation";
+    const appShell = document.querySelector("#app-shell");
     const eventsNode = document.querySelector("#events");
+    const emptyStateNode = document.querySelector("#empty-state");
     const healthNode = document.querySelector("#health");
-    const form = document.querySelector("#prompt-form");
+    const workspaceNode = document.querySelector("#workspace-label");
+    const managedFilesPathNode = document.querySelector("#managed-files-path");
+    const titleNode = document.querySelector("#conversation-title");
+    const modelSummaryNode = document.querySelector("#model-summary");
+    const runListNode = document.querySelector("#run-list");
+    const transcriptNode = document.querySelector("#transcript");
+    const promptForm = document.querySelector("#prompt-form");
     const promptNode = document.querySelector("#prompt");
     const sendButton = document.querySelector("#send");
+    const cancelButton = document.querySelector("#cancel-run");
+    const approvalBanner = document.querySelector("#approval-banner");
+    const settingsDialog = document.querySelector("#settings-dialog");
+    const harnessConfigForm = document.querySelector("#harness-config-form");
+    const projectPathNode = document.querySelector("#project-path");
+    const pluginListNode = document.querySelector("#plugin-list");
+    const pluginNameNode = document.querySelector("#plugin-name");
+    const pluginInstructionsNode = document.querySelector("#plugin-instructions");
+    const harnessConfigStatusNode = document.querySelector("#harness-config-status");
+    const saveHarnessConfigButton = document.querySelector("#save-harness-config");
+    const aiConfigForm = document.querySelector("#ai-config-form");
+    const aiBaseUrlNode = document.querySelector("#ai-base-url");
+    const aiModelNode = document.querySelector("#ai-model");
+    const aiApiKeyNode = document.querySelector("#ai-api-key");
+    const aiClearKeyNode = document.querySelector("#ai-clear-key");
+    const githubClientIdNode = document.querySelector("#github-client-id");
+    const githubConfigStatusNode = document.querySelector("#github-config-status");
+    const saveGithubConfigButton = document.querySelector("#save-github-config");
+    const connectGithubButton = document.querySelector("#connect-github");
+    const disconnectGithubButton = document.querySelector("#disconnect-github");
+    const githubDeviceFlowNode = document.querySelector("#github-device-flow");
+    const githubDeviceLinkNode = document.querySelector("#github-device-link");
+    const githubDeviceCodeNode = document.querySelector("#github-device-code");
+    const githubDeviceStatusNode = document.querySelector("#github-device-status");
+    const cancelGithubDeviceFlowButton = document.querySelector("#cancel-github-device-flow");
+    const allowCommandsNode = document.querySelector("#allow-commands");
+    const allowFilesNode = document.querySelector("#allow-files");
+    const allowGitNode = document.querySelector("#allow-git");
+    const allowWebNode = document.querySelector("#allow-web");
+    const allowDeviceNode = document.querySelector("#allow-device");
+    const allowGithubNode = document.querySelector("#allow-github");
+    const allowGithubWriteNode = document.querySelector("#allow-github-write");
+    const autoApproveToolsNode = document.querySelector("#auto-approve-tools");
+    const aiConfigStatusNode = document.querySelector("#ai-config-status");
+    const saveAiConfigButton = document.querySelector("#save-ai-config");
+    let selectedRunId = null;
+    let selectedRunStatus = null;
     let activeRun = null;
     let pollTimer = null;
+    let harnessPlugins = [];
+    let githubDeviceFlowId = null;
+    let githubDevicePollTimer = null;
 
     async function api(path, options = {}) {
       const response = await fetch(path, {
@@ -66,64 +325,272 @@
       return data;
     }
 
+    function statusLabel(status) {
+      return ({
+        running: "Đang chạy",
+        awaiting_approval: "Chờ duyệt",
+        completed: "Hoàn tất",
+        failed: "Lỗi",
+        cancelled: "Đã dừng"
+      })[status] || status;
+    }
+
+    function setHealth(text, kind = "") {
+      healthNode.textContent = text;
+      healthNode.className = kind;
+    }
+
+    async function refreshHealth() {
+      const health = await api("/api/health");
+      workspaceNode.textContent = health.workspace || "Workspace chưa kết nối";
+      if (managedFilesPathNode) {
+        managedFilesPathNode.textContent = health.managed_files_dir || "Thư mục lưu chưa sẵn sàng";
+      }
+      if (!health.model_configured) {
+        setHealth("Thiếu cấu hình AI", "warning");
+        modelSummaryNode.textContent = "Mở cấu hình để kết nối provider";
+      } else {
+        setHealth(health.proot_configured ? "Sẵn sàng" : "Thiếu rootfs PRoot", health.proot_configured ? "ready" : "warning");
+      }
+    }
+
+    async function loadAiConfig() {
+      const config = await api("/api/config/ai");
+      aiBaseUrlNode.value = config.base_url;
+      aiModelNode.value = config.model;
+      modelSummaryNode.textContent = config.model
+        ? `${config.model} · ${config.base_url}`
+        : "Mở cấu hình để kết nối provider";
+      aiClearKeyNode.disabled = !config.api_key_configured;
+      aiApiKeyNode.placeholder = config.api_key_configured
+        ? "Đã lưu (để trống để giữ nguyên)"
+        : "Nhập API key";
+      allowCommandsNode.checked = config.permissions.commands;
+      allowFilesNode.checked = config.permissions.files;
+      allowGitNode.checked = config.permissions.git;
+      allowWebNode.checked = config.permissions.web;
+      allowDeviceNode.checked = config.permissions.device;
+      allowGithubNode.checked = config.permissions.github;
+      allowGithubWriteNode.checked = config.permissions.github_write;
+      autoApproveToolsNode.checked = config.auto_approve;
+    }
+
+    async function loadGitHubConfig() {
+      const config = await api("/api/config/github");
+      githubClientIdNode.value = config.client_id || "";
+      githubConfigStatusNode.textContent = config.connected
+        ? `Đã kết nối GitHub @${config.login}`
+        : (config.client_id ? "Đã cấu hình GitHub App, chưa đăng nhập" : "Chưa cấu hình GitHub App");
+      connectGithubButton.disabled = !config.client_id || Boolean(githubDeviceFlowId);
+      disconnectGithubButton.disabled = !config.connected;
+    }
+
+    function stopGithubDeviceFlow() {
+      if (githubDevicePollTimer) window.clearTimeout(githubDevicePollTimer);
+      githubDevicePollTimer = null;
+      githubDeviceFlowId = null;
+      githubDeviceFlowNode.hidden = true;
+      connectGithubButton.disabled = !githubClientIdNode.value.trim();
+    }
+
+    async function pollGithubDeviceFlow() {
+      if (!githubDeviceFlowId) return;
+      try {
+        const result = await api("/api/config/github/device/poll", {
+          method: "POST",
+          body: JSON.stringify({ flow_id: githubDeviceFlowId })
+        });
+        if (result.status === "pending") {
+          githubDeviceStatusNode.textContent = "Đang chờ bạn xác nhận trên GitHub…";
+          githubDevicePollTimer = window.setTimeout(
+            pollGithubDeviceFlow,
+            Math.max(1, result.interval || 5) * 1000
+          );
+          return;
+        }
+        if (result.status === "connected") {
+          stopGithubDeviceFlow();
+          await loadGitHubConfig();
+          return;
+        }
+        githubDeviceStatusNode.textContent = result.status === "denied"
+          ? "Bạn đã từ chối yêu cầu đăng nhập."
+          : "Mã xác thực đã hết hạn. Hãy bắt đầu lại.";
+        stopGithubDeviceFlow();
+      } catch (error) {
+        githubDeviceStatusNode.textContent = error.message;
+        stopGithubDeviceFlow();
+      }
+    }
+
+    async function loadHarnessConfig() {
+      const config = await api("/api/config/harness");
+      projectPathNode.value = config.workspace;
+      harnessPlugins = config.plugins;
+      renderPlugins();
+    }
+
+    function renderPlugins() {
+      pluginListNode.replaceChildren();
+      if (!harnessPlugins.length) {
+        const empty = document.createElement("div");
+        empty.className = "field-hint";
+        empty.textContent = "Chưa có plugin.";
+        pluginListNode.append(empty);
+        return;
+      }
+      harnessPlugins.forEach((plugin, index) => {
+        const item = document.createElement("div");
+        item.className = "plugin-item";
+        const label = document.createElement("label");
+        const enabled = document.createElement("input");
+        enabled.type = "checkbox";
+        enabled.checked = plugin.enabled;
+        enabled.addEventListener("change", () => {
+          harnessPlugins[index].enabled = enabled.checked;
+        });
+        const name = document.createElement("span");
+        name.textContent = plugin.name;
+        label.append(enabled, name);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Xóa";
+        remove.addEventListener("click", () => {
+          harnessPlugins.splice(index, 1);
+          renderPlugins();
+        });
+        item.append(label, remove);
+        pluginListNode.append(item);
+      });
+    }
+
     function appendText(parent, text) {
       const pre = document.createElement("pre");
       pre.textContent = text;
       parent.append(pre);
     }
 
+    function closeSidebar() {
+      appShell.classList.remove("sidebar-open");
+    }
+
+    async function loadRuns() {
+      const runs = await api("/api/runs");
+      runListNode.replaceChildren();
+      if (!runs.length) {
+        const empty = document.createElement("div");
+        empty.className = "history-empty";
+        empty.textContent = "Chưa có hội thoại";
+        runListNode.append(empty);
+        return runs;
+      }
+      for (const run of runs) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `history-item${run.id === selectedRunId ? " selected" : ""}`;
+        button.disabled = Boolean(activeRun && run.id !== selectedRunId);
+        const title = document.createElement("span");
+        title.className = "history-title";
+        title.textContent = run.title;
+        const status = document.createElement("span");
+        status.className = "history-status";
+        status.textContent = statusLabel(run.status);
+        button.append(title, status);
+        button.onclick = () => selectRun(run.id);
+        runListNode.append(button);
+      }
+      return runs;
+    }
+
     function render(run) {
+      selectedRunId = run.id;
+      selectedRunStatus = run.status;
+      localStorage.setItem(selectedRunStorageKey, run.id);
+      localStorage.removeItem(newConversationStorageKey);
       eventsNode.replaceChildren();
+      emptyStateNode.hidden = run.events.length > 0;
+      const firstPrompt = run.events.find((event) => event.type === "user");
+      titleNode.textContent = firstPrompt ? firstPrompt.content.slice(0, 72) : "AgentMobile";
+      const labels = {
+        user: ["Bạn", "B"],
+        assistant: ["AgentMobile", "A"],
+        tool_decided: ["Quyết định công cụ", "✓"],
+        tool_result: ["Kết quả công cụ", "↳"],
+        error: ["Lỗi", "!"],
+        cancelled: ["Đã dừng", "■"]
+      };
       for (const event of run.events) {
         const card = document.createElement("article");
-        card.className = "event";
-        const title = document.createElement("h2");
-        const labels = {
-          user: "Bạn",
-          assistant: "Agent",
-          tool_pending: `Chờ duyệt: ${event.name}`,
-          tool_decided: event.approved ? "Đã chấp thuận" : "Đã từ chối",
-          tool_result: `Kết quả công cụ${event.approved ? "" : " (đã từ chối)"}`,
-          error: "Lỗi"
-        };
-        title.textContent = labels[event.type] || event.type;
-        card.append(title);
+        card.className = `event ${event.type}`;
+        const header = document.createElement("div");
+        header.className = "event-header";
+        const badge = document.createElement("span");
+        badge.className = "event-badge";
+        const label = document.createElement("span");
+        if (event.type === "tool_pending") {
+          badge.textContent = "!";
+          label.textContent = `Chờ duyệt · ${event.name}`;
+        } else if (event.type === "tool_decided") {
+          badge.textContent = event.cancelled ? "■" : (event.approved ? "✓" : "×");
+          label.textContent = event.cancelled
+            ? "Đã dừng thao tác"
+            : (event.auto_approved ? "Tự động cho phép theo cấu hình" : (event.approved ? "Đã chấp thuận" : "Đã từ chối"));
+        } else {
+          const item = labels[event.type] || [event.type, "·"];
+          label.textContent = item[0];
+          badge.textContent = item[1];
+        }
+        header.append(badge, label);
+        card.append(header);
         if (event.type === "tool_pending" || event.type === "tool_decided") {
-          if (event.type === "tool_pending") card.classList.add("pending");
           appendText(card, JSON.stringify(event.arguments, null, 2));
+        } else if (event.type === "tool_result" || event.type === "error" || event.type === "cancelled") {
+          const body = document.createElement("div");
+          body.className = "event-body";
+          body.textContent = event.content || "";
+          card.append(body);
+        } else {
+          const body = document.createElement("div");
+          body.className = "event-body";
+          body.textContent = event.content || "";
+          card.append(body);
         }
         if (event.type === "tool_pending") {
           const actions = document.createElement("div");
           actions.className = "actions";
-          for (const [label, approved, className] of [
-            ["Chấp thuận", true, ""],
+          for (const [text, approved, className] of [
+            ["Cho phép lần này", true, ""],
             ["Từ chối", false, "deny"]
           ]) {
             const button = document.createElement("button");
-            button.textContent = label;
+            button.type = "button";
+            button.textContent = text;
             button.className = className;
             button.onclick = () => decide(run.id, event.action_id, approved, button);
             actions.append(button);
           }
           card.append(actions);
-        } else {
-          appendText(card, event.content || "");
         }
         eventsNode.append(card);
       }
-      const statuses = {
-        running: "Đang chạy",
-        awaiting_approval: "Chờ bạn duyệt",
-        completed: "Hoàn tất",
-        failed: "Thất bại"
-      };
-      healthNode.textContent = `Trạng thái: ${statuses[run.status] || run.status}`;
-      if (run.error) healthNode.textContent += ` — ${run.error}`;
-      if (run.status === "completed" || run.status === "failed") {
-        activeRun = null;
-        sendButton.disabled = false;
+
+      const active = run.status === "running" || run.status === "awaiting_approval";
+      activeRun = active ? run.id : null;
+      cancelButton.hidden = !active;
+      sendButton.disabled = active;
+      approvalBanner.hidden = run.status !== "awaiting_approval";
+      setHealth(`${statusLabel(run.status)}${run.error ? ` · ${run.error}` : ""}`, run.status === "failed" ? "warning" : (active ? "ready" : ""));
+      if (!active && pollTimer) {
         clearInterval(pollTimer);
+        pollTimer = null;
       }
+      transcriptNode.scrollTop = transcriptNode.scrollHeight;
+      loadRuns().catch((error) => setHealth(error.message, "warning"));
+    }
+
+    function startPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(poll, 900);
     }
 
     async function poll() {
@@ -131,52 +598,297 @@
       try {
         render(await api(`/api/runs/${activeRun}`));
       } catch (error) {
-        healthNode.textContent = error.message;
+        setHealth(error.message, "warning");
+      }
+    }
+
+    async function selectRun(id) {
+      if (activeRun && activeRun !== id) return;
+      try {
+        const run = await api(`/api/runs/${id}`);
+        render(run);
+        closeSidebar();
+        if (activeRun) startPolling();
+      } catch (error) {
+        setHealth(error.message, "warning");
       }
     }
 
     async function decide(runId, actionId, approved, button) {
       button.disabled = true;
       try {
-        await api(`/api/runs/${runId}/approval`, {
+        render(await api(`/api/runs/${runId}/approval`, {
           method: "POST",
           body: JSON.stringify({ action_id: actionId, approved })
-        });
-        await poll();
+        }));
+        if (activeRun) startPolling();
       } catch (error) {
-        healthNode.textContent = error.message;
+        setHealth(error.message, "warning");
         button.disabled = false;
       }
     }
 
-    form.addEventListener("submit", async (event) => {
+    async function newConversation() {
+      if (activeRun) return;
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = null;
+      activeRun = null;
+      selectedRunId = null;
+      selectedRunStatus = null;
+      localStorage.removeItem(selectedRunStorageKey);
+      localStorage.setItem(newConversationStorageKey, "true");
+      eventsNode.replaceChildren();
+      emptyStateNode.hidden = false;
+      titleNode.textContent = "AgentMobile";
+      approvalBanner.hidden = true;
+      sendButton.disabled = false;
+      cancelButton.hidden = true;
+      setHealth("Sẵn sàng");
+      await loadRuns();
+      closeSidebar();
+      promptNode.focus();
+    }
+
+    document.querySelector("#new-chat").addEventListener("click", newConversation);
+    document.querySelector("#menu-button").addEventListener("click", () => appShell.classList.toggle("sidebar-open"));
+    document.querySelector("#mobile-backdrop").addEventListener("click", closeSidebar);
+    for (const button of document.querySelectorAll("#header-settings, #sidebar-settings")) {
+      button.addEventListener("click", () => settingsDialog.showModal());
+    }
+    document.querySelector("#close-settings").addEventListener("click", () => settingsDialog.close());
+    document.querySelector("#add-plugin").addEventListener("click", () => {
+      const name = pluginNameNode.value.trim();
+      const instructions = pluginInstructionsNode.value.trim();
+      if (!name || !instructions) {
+        harnessConfigStatusNode.textContent = "Nhập tên và hướng dẫn plugin trước khi thêm.";
+        return;
+      }
+      harnessPlugins.push({ name, instructions, enabled: true });
+      pluginNameNode.value = "";
+      pluginInstructionsNode.value = "";
+      harnessConfigStatusNode.textContent = "";
+      renderPlugins();
+    });
+
+    harnessConfigForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      saveHarnessConfigButton.disabled = true;
+      harnessConfigStatusNode.textContent = "Đang lưu cấu hình Harness…";
+      try {
+        const config = await api("/api/config/harness", {
+          method: "PUT",
+          body: JSON.stringify({
+            workspace: projectPathNode.value,
+            plugins: harnessPlugins
+          })
+        });
+        projectPathNode.value = config.workspace;
+        harnessPlugins = config.plugins;
+        renderPlugins();
+        harnessConfigStatusNode.textContent = "Đã lưu project và plugins vào file cấu hình.";
+        await refreshHealth();
+      } catch (error) {
+        harnessConfigStatusNode.textContent = error.message;
+      } finally {
+        saveHarnessConfigButton.disabled = false;
+      }
+    });
+
+    document.querySelectorAll(".suggestion").forEach((button) => {
+      button.addEventListener("click", () => {
+        promptNode.value = button.dataset.prompt || "";
+        promptNode.focus();
+      });
+    });
+
+    aiConfigForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      saveAiConfigButton.disabled = true;
+      aiConfigStatusNode.textContent = "Đang lưu…";
+      try {
+        const config = await api("/api/config/ai", {
+          method: "PUT",
+          body: JSON.stringify({
+            base_url: aiBaseUrlNode.value,
+            model: aiModelNode.value,
+            api_key: aiApiKeyNode.value,
+            clear_api_key: aiClearKeyNode.checked,
+            permissions: {
+              commands: allowCommandsNode.checked,
+              files: allowFilesNode.checked,
+              git: allowGitNode.checked,
+              web: allowWebNode.checked,
+              device: allowDeviceNode.checked,
+              github: allowGithubNode.checked,
+              github_write: allowGithubWriteNode.checked
+            },
+            auto_approve: autoApproveToolsNode.checked
+          })
+        });
+        aiApiKeyNode.value = "";
+        aiClearKeyNode.checked = false;
+        aiClearKeyNode.disabled = !config.api_key_configured;
+        aiApiKeyNode.placeholder = config.api_key_configured
+          ? "Đã lưu (để trống để giữ nguyên)"
+          : "Nhập API key";
+        aiConfigStatusNode.textContent = config.api_key_configured
+          ? "Đã lưu tại $HOME/.config/agentmobile/; API key không được gửi ngược lại."
+          : "Đã lưu URL/model; nhập API key để chat.";
+        modelSummaryNode.textContent = `${config.model} · ${config.base_url}`;
+        await refreshHealth();
+      } catch (error) {
+        aiConfigStatusNode.textContent = error.message;
+      } finally {
+        saveAiConfigButton.disabled = false;
+      }
+    });
+
+    saveGithubConfigButton.addEventListener("click", async () => {
+      saveGithubConfigButton.disabled = true;
+      githubConfigStatusNode.textContent = "Đang lưu GitHub App Client ID…";
+      try {
+        await api("/api/config/github", {
+          method: "PUT",
+          body: JSON.stringify({
+            client_id: githubClientIdNode.value
+          })
+        });
+        await loadGitHubConfig();
+      } catch (error) {
+        githubConfigStatusNode.textContent = error.message;
+      } finally {
+        saveGithubConfigButton.disabled = false;
+      }
+    });
+
+    connectGithubButton.addEventListener("click", async () => {
+      connectGithubButton.disabled = true;
+      githubConfigStatusNode.textContent = "Đang bắt đầu đăng nhập GitHub…";
+      let authWindow = window.open("about:blank", "_blank");
+      try {
+        const flow = await api("/api/config/github/device", {
+          method: "POST",
+          body: "{}"
+        });
+        githubDeviceFlowId = flow.flow_id;
+        githubDeviceLinkNode.href = flow.verification_uri;
+        githubDeviceCodeNode.textContent = flow.user_code;
+        githubDeviceStatusNode.textContent = "Mở GitHub, đăng nhập và nhập mã trên.";
+        githubDeviceFlowNode.hidden = false;
+        if (authWindow) {
+          authWindow.opener = null;
+          authWindow.location.replace(flow.verification_uri);
+        }
+        githubConfigStatusNode.textContent = "Đang chờ xác nhận đăng nhập GitHub…";
+        githubDevicePollTimer = window.setTimeout(
+          pollGithubDeviceFlow,
+          Math.max(1, flow.interval || 5) * 1000
+        );
+      } catch (error) {
+        if (authWindow) authWindow.close();
+        githubConfigStatusNode.textContent = error.message;
+        connectGithubButton.disabled = !githubClientIdNode.value.trim();
+      }
+    });
+
+    disconnectGithubButton.addEventListener("click", async () => {
+      disconnectGithubButton.disabled = true;
+      try {
+        if (githubDeviceFlowId) {
+          await api("/api/config/github/device/cancel", {
+            method: "POST",
+            body: JSON.stringify({ flow_id: githubDeviceFlowId })
+          });
+          stopGithubDeviceFlow();
+        }
+        await api("/api/config/github", {
+          method: "PUT",
+          body: JSON.stringify({ clear_token: true })
+        });
+        await loadGitHubConfig();
+        githubConfigStatusNode.textContent = "Đã ngắt kết nối GitHub.";
+      } catch (error) {
+        githubConfigStatusNode.textContent = error.message;
+        disconnectGithubButton.disabled = false;
+      }
+    });
+
+    cancelGithubDeviceFlowButton.addEventListener("click", async () => {
+      const flowId = githubDeviceFlowId;
+      stopGithubDeviceFlow();
+      if (!flowId) return;
+      try {
+        await api("/api/config/github/device/cancel", {
+          method: "POST",
+          body: JSON.stringify({ flow_id: flowId })
+        });
+        githubDeviceStatusNode.textContent = "Đã hủy đăng nhập.";
+      } catch (error) {
+        githubDeviceStatusNode.textContent = error.message;
+      }
+    });
+
+    promptForm.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (activeRun) return;
       const prompt = promptNode.value.trim();
       if (!prompt) return;
       sendButton.disabled = true;
-      healthNode.textContent = "Đang khởi chạy…";
+      setHealth("Đang gửi…");
+      const isCancelled = selectedRunStatus === "cancelled";
+      const path = selectedRunId && !isCancelled
+        ? `/api/runs/${selectedRunId}/messages`
+        : "/api/runs";
       try {
-        const run = await api("/api/runs", {
+        const run = await api(path, {
           method: "POST",
           body: JSON.stringify({ prompt })
         });
         promptNode.value = "";
-        activeRun = run.id;
         render(run);
-        pollTimer = setInterval(poll, 800);
+        if (activeRun) startPolling();
       } catch (error) {
-        healthNode.textContent = error.message;
+        setHealth(error.message, "warning");
         sendButton.disabled = false;
       }
     });
 
-    api("/api/health").then((health) => {
-      const missing = [];
-      if (!health.model_configured) missing.push("Cần cấu hình OPENAI_API_KEY và OPENAI_MODEL");
-      if (!health.proot_configured) missing.push("Cần cấu hình AGENTMOBILE_PROOT_ROOTFS để chạy lệnh");
-      healthNode.textContent = missing.length ? missing.join(" · ") : `Sẵn sàng · workspace ${health.workspace}`;
-    }).catch((error) => { healthNode.textContent = error.message; });
+    promptNode.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        promptForm.requestSubmit();
+      }
+    });
+
+    cancelButton.addEventListener("click", async () => {
+      if (!activeRun) return;
+      cancelButton.disabled = true;
+      try {
+        render(await api(`/api/runs/${activeRun}/cancel`, { method: "POST" }));
+      } catch (error) {
+        setHealth(error.message, "warning");
+      } finally {
+        cancelButton.disabled = false;
+      }
+    });
+
+    async function initialize() {
+      await Promise.all([loadAiConfig(), loadGitHubConfig(), loadHarnessConfig(), refreshHealth()]);
+      const runs = await loadRuns();
+      if (localStorage.getItem(newConversationStorageKey) === "true") return;
+      const savedId = localStorage.getItem(selectedRunStorageKey);
+      const selectedRun = runs.find((run) => run.id === savedId) || runs[0];
+      if (selectedRun) {
+        await selectRun(selectedRun.id);
+      } else {
+        localStorage.removeItem(selectedRunStorageKey);
+      }
+    }
+
+    initialize().catch((error) => {
+      setHealth(error.message, "warning");
+      aiConfigStatusNode.textContent = error.message;
+    });
   </script>
 </body>
 </html>
